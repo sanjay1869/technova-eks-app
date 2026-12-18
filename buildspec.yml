@@ -1,0 +1,56 @@
+# ---------------------------------------------------------------------------
+# buildspec.yml - instructions for AWS CodeBuild (TechNova EKS project)
+# Runs tests, builds the Docker image, pushes it to Amazon ECR and renders the
+# Kubernetes manifest with the new image. The rendered manifest is the build
+# output artifact that the EKS deploy stage applies to the cluster.
+# Requires: CodeBuild "Privileged" mode ON (needed for docker build).
+# ---------------------------------------------------------------------------
+version: 0.2
+
+env:
+  variables:
+    ECR_REPO_NAME: "technova-eks-app"
+  exported-variables:
+    - IMAGE_TAG
+    - IMAGE_URI
+
+phases:
+  pre_build:
+    commands:
+      - echo "=== PRE_BUILD - log in to Amazon ECR ==="
+      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - ECR_REGISTRY="$ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
+      - IMAGE_REPO="$ECR_REGISTRY/$ECR_REPO_NAME"
+      # Image tag = first 7 characters of the Git commit ID.
+      # COMMIT_ID is passed by the pipeline (#{SourceVariables.CommitId});
+      # for a manual CodeBuild run we fall back to CODEBUILD_RESOLVED_SOURCE_VERSION.
+      - FULL_COMMIT="${COMMIT_ID:-$CODEBUILD_RESOLVED_SOURCE_VERSION}"
+      - IMAGE_TAG=$(echo "$FULL_COMMIT" | cut -c 1-7)
+      - IMAGE_TAG="${IMAGE_TAG:-build-$CODEBUILD_BUILD_NUMBER}"
+      - IMAGE_URI="$IMAGE_REPO:$IMAGE_TAG"
+      - echo "Image will be $IMAGE_URI"
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+
+  build:
+    commands:
+      - echo "=== BUILD - step 1 of 4 - run unit tests inside Docker ==="
+      - docker build --target test -t technova-test .
+      - echo "=== BUILD - step 2 of 4 - build the runtime image ==="
+      - docker build --target runtime --build-arg BUILD_NUMBER=$CODEBUILD_BUILD_NUMBER --build-arg COMMIT_ID=$IMAGE_TAG -t $IMAGE_URI -t $IMAGE_REPO:latest .
+      - echo "=== BUILD - step 3 of 4 - push the image to Amazon ECR ==="
+      - docker push $IMAGE_URI
+      - docker push $IMAGE_REPO:latest
+      - echo "=== BUILD - step 4 of 4 - render the Kubernetes manifest ==="
+      - mkdir -p deploy
+      - sed -e "s#IMAGE_URI_PLACEHOLDER#$IMAGE_URI#g" -e "s#BUILD_NUMBER_PLACEHOLDER#$CODEBUILD_BUILD_NUMBER#g" k8s/technova-eks-app.yaml > deploy/technova-eks-app.yaml
+      - grep -n "image:" deploy/technova-eks-app.yaml
+      - if grep -q "PLACEHOLDER" deploy/technova-eks-app.yaml; then echo "ERROR - placeholder not replaced"; exit 1; fi
+
+  post_build:
+    commands:
+      - echo "=== POST_BUILD - build finished at $(date) ==="
+      - echo "Pushed image $IMAGE_URI"
+
+artifacts:
+  files:
+    - deploy/technova-eks-app.yaml

@@ -1,0 +1,7 @@
+# Never commit installed packages, logs, local secrets or rendered manifests
+node_modules/
+npm-debug.log*
+.env
+deploy/
+.DS_Store
+Thumbs.db

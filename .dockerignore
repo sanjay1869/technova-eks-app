@@ -1,0 +1,12 @@
+# Files that must NOT be sent to "docker build"
+node_modules
+npm-debug.log
+.git
+.gitignore
+.gitattributes
+k8s
+buildspec.yml
+README.md
+*.md
+Dockerfile
+.dockerignore

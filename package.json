@@ -1,0 +1,15 @@
+{
+  "name": "technova-eks-app",
+  "version": "1.0.0",
+  "description": "TechNova Solutions demo app for the AWS CI/CD to Amazon EKS project",
+  "main": "app/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node app/server.js",
+    "test": "node --test app/app.test.js"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

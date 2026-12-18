@@ -1,0 +1,9 @@
+# Keep Linux line endings (LF) for files that run inside Linux containers/CodeBuild,
+# even when the repository is edited on a Windows laptop.
+*.js     text eol=lf
+*.json   text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.md     text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
